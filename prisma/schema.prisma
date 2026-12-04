@@ -1,0 +1,561 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id                         String   @id @default(cuid())
+  name                       String
+  industry                   String   @default("Salon & Wellness")
+  planName                   String   @default("GROWTH") // STARTER | GROWTH | ENTERPRISE
+  subscriptionStatus         String   @default("ACTIVE") // ACTIVE | TRIAL | PAST_DUE | CANCELLED
+  renewalDate                DateTime
+  monthlyPrice               Float    @default(199)
+  storageUsedMb              Float    @default(128.5)
+  storageLimitMb             Float    @default(5120)
+  aiTokensUsed               Int      @default(0)
+  aiTokenLimit               Int      @default(500000)
+  messagesUsed               Int      @default(0)
+  messageLimit               Int      @default(10000)
+  customFieldsSchema         String   @default("[]") // JSON array of {key, label, type}
+  slaHoursLow                Int      @default(48)
+  slaHoursMedium             Int      @default(24)
+  slaHoursHigh               Int      @default(8)
+  slaHoursCritical           Int      @default(2)
+  whatsappFrequencyLimitDays Int      @default(7)
+  socialPublishingPilot      Boolean  @default(false)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  branches          Branch[]
+  users             User[]
+  services          Service[]
+  customers         Customer[]
+  visits            Visit[]
+  posBills          PosBill[]
+  feedbacks         PrivateFeedback[]
+  complaints        ComplaintTicket[]
+  followUps         FollowUpTask[]
+  templates         WhatsAppTemplate[]
+  whatsappMessages  WhatsAppMessage[]
+  googleReviews     GoogleReview[]
+  socialPosts       SocialPost[]
+  socialComments    SocialComment[]
+  campaigns         Campaign[]
+  invoices          PlatformInvoice[]
+  loyaltyTxns       LoyaltyTransaction[]
+  bookings          Booking[]
+  coupons           Coupon[]
+  payments          PaymentTransaction[]
+  notifications     Notification[]
+}
+
+model PlatformInvoice {
+  id            String    @id @default(cuid())
+  businessId    String
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoiceNumber String    @unique
+  amount        Float
+  status        String    @default("PAID") // PAID | PENDING | OVERDUE
+  billingPeriod String
+  dueDate       DateTime
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Branch {
+  id                String    @id @default(cuid())
+  businessId        String
+  business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name              String
+  code              String
+  address           String
+  phone             String
+  timezone          String    @default("Asia/Dubai")
+  googleLocationId  String?
+  googleConnected   Boolean   @default(false)
+  googleAvgRating   Float     @default(0)
+  googleReviewCount Int       @default(0)
+  googleLastSyncAt  DateTime?
+  fbPageId          String?
+  fbPageName        String?
+  fbConnected       Boolean   @default(false)
+  igAccountId       String?
+  igUsername        String?
+  igConnected       Boolean   @default(false)
+  socialLastSyncAt  DateTime?
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+
+  users            User[]
+  customers        Customer[]
+  visits           Visit[]
+  posBills         PosBill[]
+  feedbacks        PrivateFeedback[]
+  complaints       ComplaintTicket[]
+  followUps        FollowUpTask[]
+  whatsappMessages WhatsAppMessage[]
+  googleReviews    GoogleReview[]
+  socialPosts      SocialPost[]
+  socialComments   SocialComment[]
+  campaigns        Campaign[]
+  bookings         Booking[]
+  payments         PaymentTransaction[]
+}
+
+model User {
+  id                String   @id @default(cuid())
+  businessId        String?
+  business          Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId          String?
+  branch            Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  assignedBranchIds String   @default("[]") // JSON array of branch IDs
+  name              String
+  email             String   @unique
+  passwordHash      String
+  role              String   // IGHNA_ADMIN | OWNER_GM | BRANCH_MANAGER | STAFF
+  title             String   @default("Team Member")
+  phone             String?
+  permissions       String   @default("{}") // JSON permission overrides
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  preferredCustomers Customer[]        @relation("PreferredStaff")
+  visits             Visit[]           @relation("VisitStaff")
+  billItems          PosBillItem[]
+  feedbacks          PrivateFeedback[] @relation("FeedbackStaff")
+  approvedReplies    PrivateFeedback[] @relation("ReplyApprover")
+  assignedComplaints ComplaintTicket[] @relation("ComplaintOwner")
+  staffComplaints    ComplaintTicket[] @relation("ComplaintStaff")
+  followUps          FollowUpTask[]
+  bookings           Booking[]
+  notifications      Notification[]
+}
+
+model Service {
+  id              String   @id @default(cuid())
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name            String
+  category        String
+  price           Float
+  durationMinutes Int      @default(45)
+  serviceDueDays  Int      @default(30)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  preferredCustomers Customer[]
+  visits             Visit[]
+  billItems          PosBillItem[]
+  feedbacks          PrivateFeedback[]
+  complaints         ComplaintTicket[]
+  bookings           Booking[]
+}
+
+model Customer {
+  id                 String    @id @default(cuid())
+  customerCode       String
+  businessId         String
+  business           Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  primaryBranchId    String?
+  primaryBranch      Branch?   @relation(fields: [primaryBranchId], references: [id], onDelete: SetNull)
+  name               String
+  mobile             String
+  email              String?
+  whatsappOptIn      Boolean   @default(true)
+  marketingOptIn     Boolean   @default(false)
+  preferredLanguage  String    @default("en")
+  preferredStaffId   String?
+  preferredStaff     User?     @relation("PreferredStaff", fields: [preferredStaffId], references: [id], onDelete: SetNull)
+  preferredServiceId String?
+  preferredService   Service?  @relation(fields: [preferredServiceId], references: [id], onDelete: SetNull)
+  birthday           DateTime?
+  anniversary        DateTime?
+  preferencesNotes   String?
+  customFields       String    @default("{}")
+  loyaltyPoints      Int       @default(0)
+  loyaltyTier        String    @default("BRONZE") // BRONZE | SILVER | GOLD | PLATINUM
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  visits           Visit[]
+  posBills         PosBill[]
+  feedbacks        PrivateFeedback[]
+  complaints       ComplaintTicket[]
+  followUps        FollowUpTask[]
+  whatsappMessages WhatsAppMessage[]
+  loyaltyTxns      LoyaltyTransaction[]
+  bookings         Booking[]
+  coupons          Coupon[]
+  payments         PaymentTransaction[]
+
+  @@unique([businessId, customerCode])
+}
+
+model Visit {
+  id                  String   @id @default(cuid())
+  visitCode           String   @unique
+  businessId          String
+  business            Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId            String
+  branch              Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId          String
+  customer            Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  staffId             String
+  staff               User     @relation("VisitStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  serviceId           String
+  service             Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  visitDate           DateTime @default(now())
+  status              String   @default("COMPLETED") // SCHEDULED | IN_PROGRESS | COMPLETED | CANCELLED
+  paymentStatus       String   @default("UNPAID") // PAID | PARTIAL | UNPAID | REFUNDED
+  posReference        String?
+  notes               String?
+  feedbackRequestSent Boolean  @default(false)
+  googleInviteSent    Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  posBill          PosBill?
+  feedback         PrivateFeedback?
+  complaints       ComplaintTicket[]
+  followUps        FollowUpTask[]
+  whatsappMessages WhatsAppMessage[]
+  loyaltyTxns      LoyaltyTransaction[]
+}
+
+model PosBill {
+  id              String   @id @default(cuid())
+  billNumber      String   @unique
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId        String
+  branch          Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId         String?  @unique
+  visit           Visit?   @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  subtotal        Float
+  discountAmount  Float    @default(0)
+  couponCode      String?
+  totalAmount     Float
+  paidAmount      Float    @default(0)
+  balanceDue      Float    @default(0)
+  paymentStatus   String   @default("UNPAID") // PAID | PARTIAL | UNPAID | REFUNDED
+  transactionDate DateTime @default(now())
+  posSource       String   @default("POS_SYNC")
+  createdAt       DateTime @default(now())
+
+  items    PosBillItem[]
+  payments PaymentTransaction[]
+}
+
+model PosBillItem {
+  id        String   @id @default(cuid())
+  billId    String
+  bill      PosBill  @relation(fields: [billId], references: [id], onDelete: Cascade)
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  staffId   String?
+  staff     User?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  itemName  String
+  quantity  Int      @default(1)
+  unitPrice Float
+  lineTotal Float
+}
+
+model PaymentTransaction {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId       String
+  branch         Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  billId         String
+  bill           PosBill  @relation(fields: [billId], references: [id], onDelete: Cascade)
+  amount         Float
+  method         String   // CASH | CARD | PAYMENT_LINK | WALLET | POINTS
+  provider       String   @default("STRIPE_SIM")
+  providerRef    String
+  status         String   @default("SUCCEEDED") // SUCCEEDED | PENDING | FAILED | REFUNDED
+  paymentLinkUrl String?
+  createdAt      DateTime @default(now())
+}
+
+model PrivateFeedback {
+  id               String    @id @default(cuid())
+  token            String    @unique
+  businessId       String
+  business         Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId         String
+  branch           Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId       String
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId          String    @unique
+  visit            Visit     @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  staffId          String
+  staff            User      @relation("FeedbackStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  serviceId        String
+  service          Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  staffRating      Int?
+  serviceRating    Int?
+  comment          String?
+  submittedAt      DateTime?
+  status           String    @default("PENDING_RESPONSE") // PENDING_RESPONSE | SUBMITTED | REVIEWED
+  aiSentiment      String?   // POSITIVE | NEUTRAL | NEGATIVE | COMPLAINT
+  aiTopic          String?
+  aiSummary        String?
+  aiDraftReply     String?
+  aiDraftLanguage  String?
+  aiTokensUsed     Int       @default(0)
+  replyStatus      String    @default("NONE") // NONE | DRAFT_READY | APPROVED_SENT
+  approvedReply    String?
+  approvedByUserId String?
+  approvedByUser   User?     @relation("ReplyApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  replySentAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  complaints ComplaintTicket[]
+}
+
+model ComplaintTicket {
+  id                 String           @id @default(cuid())
+  ticketNumber       String           @unique
+  businessId         String
+  business           Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId           String
+  branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId         String
+  customer           Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId            String?
+  visit              Visit?           @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  serviceId          String?
+  service            Service?         @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  staffId            String?
+  staff              User?            @relation("ComplaintStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  feedbackId         String?
+  feedback           PrivateFeedback? @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+  description        String
+  severity           String           @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  assignedToId       String?
+  assignedTo         User?            @relation("ComplaintOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  dueDate            DateTime
+  status             String           @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | OVERDUE
+  resolutionAction   String?          // CALL | EMAIL | WHATSAPP | REDO_SERVICE | REFUND | GOODWILL_CODE | OTHER
+  goodwillCouponCode String?
+  closingNotes       String?
+  resolvedAt         DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  followUps FollowUpTask[]
+}
+
+model FollowUpTask {
+  id             String           @id @default(cuid())
+  businessId     String
+  business       Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId       String
+  branch         Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId        String?
+  visit          Visit?           @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  complaintId    String?
+  complaint      ComplaintTicket? @relation(fields: [complaintId], references: [id], onDelete: SetNull)
+  type           String           // COMPLAINT_FOLLOWUP | SERVICE_DUE_REMINDER | APPOINTMENT_REMINDER | CUSTOMER_CALLBACK | OTHER
+  assignedToId   String
+  assignedTo     User             @relation(fields: [assignedToId], references: [id], onDelete: Restrict)
+  dueDate        DateTime
+  priority       String           @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  status         String           @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED | OVERDUE
+  notes          String?
+  completionDate DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model WhatsAppTemplate {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name           String
+  journeyType    String   // BILL_FEEDBACK | GOOGLE_INVITE | REMINDER | BIRTHDAY | OFFER | COMPLAINT_RECOVERY | FEEDBACK_REPLY
+  language       String   @default("en")
+  body           String
+  approvalStatus String   @default("APPROVED") // APPROVED | PENDING | REJECTED
+  createdAt      DateTime @default(now())
+}
+
+model WhatsAppMessage {
+  id            String    @id @default(cuid())
+  businessId    String
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId      String?
+  branch        Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId       String?
+  visit         Visit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  campaignId    String?
+  templateName  String?
+  journeyType   String
+  direction     String    @default("OUTBOUND") // OUTBOUND | INBOUND
+  body          String
+  status        String    @default("SENT") // QUEUED | SENT | DELIVERED | READ | FAILED | RECEIVED
+  sentAt        DateTime  @default(now())
+  deliveredAt   DateTime?
+  readAt        DateTime?
+  customerReply String?
+  failureReason String?
+  isBillable    Boolean   @default(true)
+  costUnits     Float     @default(1)
+  createdAt     DateTime  @default(now())
+}
+
+model GoogleReview {
+  id               String    @id @default(cuid())
+  businessId       String
+  business         Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId         String
+  branch           Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  externalReviewId String    @unique
+  reviewerName     String
+  rating           Int
+  comment          String
+  reviewDate       DateTime
+  replyText        String?
+  repliedAt        DateTime?
+  syncedAt         DateTime  @default(now())
+}
+
+model SocialPost {
+  id               String   @id @default(cuid())
+  businessId       String
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId         String
+  branch           Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  platform         String   // FACEBOOK | INSTAGRAM
+  externalPostId   String   @unique
+  caption          String
+  mediaType        String   @default("IMAGE")
+  publishedAt      DateTime
+  viewsCount       Int      @default(0)
+  likesCount       Int      @default(0)
+  commentsCount    Int      @default(0)
+  isPilotPublished Boolean  @default(false)
+  syncedAt         DateTime @default(now())
+
+  comments SocialComment[]
+}
+
+model SocialComment {
+  id          String     @id @default(cuid())
+  businessId  String
+  business    Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId    String
+  branch      Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  postId      String
+  post        SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform    String     // FACEBOOK | INSTAGRAM
+  authorName  String
+  commentText String
+  commentDate DateTime
+  replyText   String?
+  repliedAt   DateTime?
+  canReply    Boolean    @default(true)
+  syncedAt    DateTime   @default(now())
+}
+
+model Campaign {
+  id                    String    @id @default(cuid())
+  businessId            String
+  business              Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId              String?
+  branch                Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  name                  String
+  segmentType           String
+  segmentFilters        String    @default("{}")
+  templateName          String
+  messageBody           String
+  status                String    @default("DRAFT") // DRAFT | SCHEDULED | SENT
+  targetCount           Int       @default(0)
+  eligibleCount         Int       @default(0)
+  skippedOptOutCount    Int       @default(0)
+  skippedFrequencyCount Int       @default(0)
+  sentCount             Int       @default(0)
+  scheduledAt           DateTime?
+  sentAt                DateTime?
+  createdAt             DateTime  @default(now())
+}
+
+model LoyaltyTransaction {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId     String?
+  visit       Visit?   @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  points      Int
+  type        String   // EARN | REDEEM | ADJUST
+  description String
+  createdAt   DateTime @default(now())
+}
+
+model Booking {
+  id           String   @id @default(cuid())
+  bookingCode  String   @unique
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId     String
+  branch       Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  serviceId    String
+  service      Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  staffId      String
+  staff        User     @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  scheduledAt  DateTime
+  status       String   @default("CONFIRMED") // CONFIRMED | CHECKED_IN | COMPLETED | CANCELLED | NO_SHOW
+  reminderSent Boolean  @default(false)
+  notes        String?
+  source       String   @default("CRM") // CRM | KIOSK | ONLINE
+  createdAt    DateTime @default(now())
+}
+
+model Coupon {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  code       String    @unique
+  type       String    @default("PERCENT") // PERCENT | FIXED
+  value      Float
+  reason     String    @default("CAMPAIGN") // CAMPAIGN | GOODWILL | LOYALTY
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  maxUses    Int       @default(100)
+  usedCount  Int       @default(0)
+  expiresAt  DateTime?
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  type       String   @default("INFO")
+  linkUrl    String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
