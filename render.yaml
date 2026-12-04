@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: revuloop-crm
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start:render
+    envVars:
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: INTEGRATION_MODE
+        value: SIMULATOR
+      - key: AUTH_SECRET
+        generateValue: true
